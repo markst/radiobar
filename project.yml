@@ -1,0 +1,61 @@
+name: RadioBar
+options:
+  bundleIdPrefix: dev.markturnip
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  StreamPlayer:
+    path: external/streamplayer-kmp
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RadioBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: RadioBar
+        type: syncedFolder
+    dependencies:
+      - package: StreamPlayer
+        product: StreamPlayer
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleName: RadioBar
+        CFBundleDisplayName: RadioBar
+        LSUIElement: true
+        LSMinimumSystemVersion: "14.0"
+    entitlements:
+      path: Config/RadioBar.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.markturnip.radiobar
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: true
+  RadioBarTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: RadioBarTests
+        type: syncedFolder
+    dependencies:
+      - target: RadioBar
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: dev.markturnip.radiobar.tests
+schemes:
+  RadioBar:
+    build:
+      targets:
+        RadioBar: all
+    test:
+      targets:
+        - RadioBarTests
