@@ -1,0 +1,33 @@
+[
+  {
+    "id": "5C1D6B3E-0A55-4C41-9D1F-7A6E1B3D0001",
+    "name": "PBS 106.7FM",
+    "streamURL": "https://playerservices.streamtheworld.com/api/livestream-redirect/3PBS_FMAACHIGH_SC",
+    "artworkURL": "https://www.pbsfm.org.au/sites/default/files/pbs-logo-stacked-col-2014.gif",
+    "titlePattern": "NOW:\\s*(.+?)\\s*\\|"
+  },
+  {
+    "id": "5C1D6B3E-0A55-4C41-9D1F-7A6E1B3D0002",
+    "name": "Triple R 102.7FM",
+    "streamURL": "https://ondemand.rrr.org.au/getstream?id=web1",
+    "artworkURL": "https://rrr-assets.b-cdn.net/assets/main/assets/public/player-media-session/playing-512.a159e1b9f563ce9f.jpg"
+  },
+  {
+    "id": "5C1D6B3E-0A55-4C41-9D1F-7A6E1B3D0003",
+    "name": "Skylab Radio",
+    "streamURL": "https://stream.skylab-radio.com/live",
+    "artworkURL": "https://skylab-radio.com/images/3991625fa749fb45e49a04285c716012.png"
+  },
+  {
+    "id": "5C1D6B3E-0A55-4C41-9D1F-7A6E1B3D0004",
+    "name": "NTS 1",
+    "streamURL": "https://stream-relay-geo.ntslive.net/stream",
+    "artworkURL": "https://cdn-profiles.tunein.com/s150238/images/logod.jpg"
+  },
+  {
+    "id": "5C1D6B3E-0A55-4C41-9D1F-7A6E1B3D0005",
+    "name": "NTS 2",
+    "streamURL": "https://stream-relay-geo.ntslive.net/stream2",
+    "artworkURL": "https://cdn-profiles.tunein.com/s286827/images/logod.jpg"
+  }
+]
