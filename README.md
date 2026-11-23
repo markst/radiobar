@@ -2,6 +2,8 @@
 
 A macOS menu bar player for internet radio. Stations are a grid of thumbnails; click one to play, click again to stop. Ships with PBS 106.7FM, Triple R 102.7FM, Skylab Radio, NTS 1 and NTS 2, and you can add any stream URL.
 
+<img width="512" height="451" alt="image" src="https://github.com/user-attachments/assets/7a1ead4e-3358-4098-8fef-d734e07d0fd3" />
+
 ## Using it
 
 - **Add:** the dashed **+** tile. Name and stream URL are required; artwork URL is optional (a coloured initials tile is used otherwise).
