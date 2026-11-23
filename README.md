@@ -29,7 +29,7 @@ open build/Build/Products/Release/RadioBar.app
 xcodebuild -project RadioBar.xcodeproj -scheme RadioBar -derivedDataPath build test
 ```
 
-Signed ad hoc, so a build only runs on the Mac that made it.
+Signed ad hoc (no Developer ID), so a downloaded copy is blocked by Gatekeeper until you approve it once: right-click the app and choose **Open**, or run `xattr -dr com.apple.quarantine RadioBar.app`. Builds from the [Releases](../../releases) page are universal (Apple silicon and Intel).
 
 ## Layout
 
