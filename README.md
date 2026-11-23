@@ -29,7 +29,7 @@ open build/Build/Products/Release/RadioBar.app
 xcodebuild -project RadioBar.xcodeproj -scheme RadioBar -derivedDataPath build test
 ```
 
-Signed ad hoc (no Developer ID), so a downloaded copy is blocked by Gatekeeper until you approve it once: right-click the app and choose **Open**, or run `xattr -dr com.apple.quarantine RadioBar.app`. Builds from the [Releases](../../releases) page are universal (Apple silicon and Intel).
+Local builds are signed ad hoc. Releases on the [Releases](../../releases) page are universal (Apple silicon and Intel), signed with a Developer ID and notarized, so they open without extra steps. To cut one, store a notarytool profile once (`xcrun notarytool store-credentials radiobar --apple-id <id> --team-id <team>`) and run `scripts/release.sh`; it builds, signs, notarizes, staples and writes `build/dist/RadioBar-<version>.zip`.
 
 ## Layout
 
