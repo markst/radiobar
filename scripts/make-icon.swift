@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Renders the RadioBar app icon (a radio tuning dial) into the asset catalog.
+// Renders the RadioBar app icon (white waveform on an accent-red rounded square) into the asset catalog.
 // Usage: swift scripts/make-icon.swift
 import AppKit
 
@@ -16,57 +16,33 @@ func render(pixels: Int) -> Data {
     let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
                         space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
-    ctx.setLineCap(.round)
 
     // Body with the standard macOS icon margin and a soft drop shadow.
     let body = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: color(0x000000, 0.35))
     ctx.addPath(body)
-    ctx.setFillColor(color(0xEDE9E0))
+    ctx.setFillColor(color(0xE8472B))
     ctx.fillPath()
     ctx.restoreGState()
 
     ctx.saveGState()
     ctx.addPath(body)
     ctx.clip()
-    let gradient = CGGradient(colorsSpace: space, colors: [color(0xF6F3EC), color(0xDFDACE)] as CFArray, locations: [0, 1])!
+    let gradient = CGGradient(colorsSpace: space, colors: [color(0xF05A3E), color(0xD43A1F)] as CFArray, locations: [0, 1])!
     ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y: 100), options: [])
 
-    // Tuning arc.
-    let center = CGPoint(x: 512, y: 350)
-    let ticks = 30
-    for i in 0...ticks {
-        let degrees = 150.0 - 120.0 * Double(i) / Double(ticks)
-        let angle = CGFloat(degrees * .pi / 180)
-        let major = i % 5 == 0
-        let inner: CGFloat = 300
-        let outer: CGFloat = major ? 420 : 366
-        ctx.setStrokeColor(color(0x2A2A2A))
-        ctx.setLineWidth(major ? 16 : 9)
-        ctx.move(to: CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner))
-        ctx.addLine(to: CGPoint(x: center.x + cos(angle) * outer, y: center.y + sin(angle) * outer))
-        ctx.strokePath()
-    }
-
-    // Needle and pivot.
-    let accent = color(0xE8472B)
-    let needle = CGFloat(72.0 * .pi / 180)
-    ctx.setStrokeColor(accent)
-    ctx.setLineWidth(18)
-    ctx.move(to: CGPoint(x: center.x - cos(needle) * 70, y: center.y - sin(needle) * 70))
-    ctx.addLine(to: CGPoint(x: center.x + cos(needle) * 440, y: center.y + sin(needle) * 440))
-    ctx.strokePath()
-    ctx.setFillColor(accent)
-    ctx.fillEllipse(in: CGRect(x: center.x - 40, y: center.y - 40, width: 80, height: 80))
-
-    // Station presets, one active.
-    for i in 0..<5 {
-        let x = 352 + CGFloat(i) * 80
-        let active = i == 1
-        ctx.setFillColor(active ? accent : color(0x2A2A2A, 0.35))
-        let r: CGFloat = active ? 20 : 16
-        ctx.fillEllipse(in: CGRect(x: x - r, y: 200 - r, width: r * 2, height: r * 2))
+    // Waveform bars.
+    let heights: [CGFloat] = [130, 250, 350, 210, 290, 140]
+    let barWidth: CGFloat = 44, spacing: CGFloat = 34
+    let total = CGFloat(heights.count) * barWidth + CGFloat(heights.count - 1) * spacing
+    var x = 512 - total / 2
+    ctx.setFillColor(color(0xFFFFFF))
+    for height in heights {
+        let bar = CGRect(x: x, y: 512 - height / 2, width: barWidth, height: height)
+        ctx.addPath(CGPath(roundedRect: bar, cornerWidth: barWidth / 2, cornerHeight: barWidth / 2, transform: nil))
+        ctx.fillPath()
+        x += barWidth + spacing
     }
     ctx.restoreGState()
 
