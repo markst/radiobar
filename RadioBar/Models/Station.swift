@@ -1,6 +1,14 @@
 import Foundation
 
 struct Station: Identifiable, Codable, Hashable {
+    enum Kind: String, Codable {
+        /// A continuous stream played as-is.
+        case live
+        /// A SoundCloud, Mixcloud or NTS episode link. `streamURL` holds the permalink, which is
+        /// resolved to a short-lived signed stream each time it plays.
+        case link
+    }
+
     var id: UUID
     var name: String
     var streamURL: URL
@@ -9,13 +17,31 @@ struct Station: Identifiable, Codable, Hashable {
     /// titles that don't match are ignored, which filters out rotating station promos
     /// (PBS alternates "NOW: <show>" with a "Join today!" promo).
     var titlePattern: String?
+    var kind: Kind
 
-    init(id: UUID = UUID(), name: String, streamURL: URL, artworkURL: URL? = nil, titlePattern: String? = nil) {
+    var isLive: Bool { kind == .live }
+
+    /// A pasted link has no name until the resolver supplies one.
+    var displayName: String { name.isEmpty ? (streamURL.host ?? "Link") : name }
+
+    init(id: UUID = UUID(), name: String, streamURL: URL, artworkURL: URL? = nil, titlePattern: String? = nil, kind: Kind = .live) {
         self.id = id
         self.name = name
         self.streamURL = streamURL
         self.artworkURL = artworkURL
         self.titlePattern = titlePattern
+        self.kind = kind
+    }
+
+    /// Files saved before `kind` existed decode as live stations.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        streamURL = try container.decode(URL.self, forKey: .streamURL)
+        artworkURL = try container.decodeIfPresent(URL.self, forKey: .artworkURL)
+        titlePattern = try container.decodeIfPresent(String.self, forKey: .titlePattern)
+        kind = try container.decodeIfPresent(Kind.self, forKey: .kind) ?? .live
     }
 }
 
