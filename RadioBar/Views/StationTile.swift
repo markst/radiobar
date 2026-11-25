@@ -16,6 +16,7 @@ struct StationTile: View {
                     .frame(width: 88, height: 88)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(alignment: .topTrailing) { badge }
+                    .overlay(alignment: .bottomLeading) { linkMarker }
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(status == nil ? Color.primary.opacity(isHovering ? 0.25 : 0.1) : Color.accentColor,
@@ -59,6 +60,19 @@ struct StationTile: View {
         }
     }
 
+    /// Marks on-demand items (mixes and episodes) so they read differently from live stations.
+    @ViewBuilder
+    private var linkMarker: some View {
+        if !station.isLive {
+            Image(systemName: "headphones")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(.black.opacity(0.6), in: Circle())
+                .padding(5)
+        }
+    }
+
     @ViewBuilder
     private var badge: some View {
         switch status {
@@ -68,6 +82,8 @@ struct StationTile: View {
                 .badgeStyle()
         case .buffering:
             ProgressView().controlSize(.small).badgeStyle()
+        case .paused:
+            Image(systemName: "pause.fill").badgeStyle()
         case .stopped, nil:
             EmptyView()
         }

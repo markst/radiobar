@@ -11,6 +11,9 @@ struct ContentView: View {
     }
 
     @State private var mode: Mode = .browse
+    @State private var scrub: Double?
+
+    let resolver: ResolverClient
 
     private let columns = Array(repeating: GridItem(.fixed(88), spacing: 12, alignment: .top), count: 3)
 
@@ -26,12 +29,13 @@ struct ContentView: View {
                 Divider()
                 footer
             case .add:
-                StationEditor(station: nil, onSave: { store.add($0); mode = .browse }, onCancel: { mode = .browse })
+                StationEditor(station: nil, resolve: resolver.resolve, onSave: { store.add($0); mode = .browse }, onCancel: { mode = .browse })
             case .edit(let station):
-                StationEditor(station: station, onSave: { store.update($0); mode = .browse }, onCancel: { mode = .browse })
+                StationEditor(station: station, resolve: resolver.resolve, onSave: { store.update($0); mode = .browse }, onCancel: { mode = .browse })
             }
         }
         .frame(width: 328)
+        .background { if mode == .browse { pasteShortcut } }
     }
 
     // MARK: - Header
@@ -41,25 +45,47 @@ struct ContentView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.current?.name ?? "RadioBar")
+                    MarqueeText(text: player.current?.displayName ?? "RadioBar")
                         .font(.headline)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(player.errorMessage == nil ? Color.secondary : Color.red)
-                        .lineLimit(2)
+                    if let error = player.errorMessage {
+                        Text(error)
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                            .lineLimit(2)
+                    } else {
+                        MarqueeText(text: subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    // A pasted link that isn't in the grid yet can be kept once the resolver has named it.
+                    if let station = player.current, !station.name.isEmpty,
+                       !store.stations.contains(where: { $0.id == station.id }) {
+                        Button("Save to grid") { store.add(station) }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                    }
                 }
                 Spacer(minLength: 0)
                 AirPlayButton(player: player.avPlayer)
                     .frame(width: 28, height: 28)
                     .help("AirPlay")
                 if let station = player.current {
+                    if !station.isLive {
+                        Button { player.togglePause() } label: {
+                            Image(systemName: player.status == .playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 26))
+                        }
+                        .buttonStyle(.borderless)
+                        .help(player.status == .playing ? "Pause" : "Play")
+                    }
                     Button { player.toggle(station) } label: {
                         Image(systemName: "stop.circle.fill").font(.system(size: 26))
                     }
                     .buttonStyle(.borderless)
                     .help("Stop")
                 }
+            }
+            if let progress = player.progress, progress.duration > 0 {
+                progressBar(elapsed: progress.progress, duration: progress.duration)
             }
             HStack(spacing: 6) {
                 Image(systemName: "speaker.fill").foregroundStyle(.secondary)
@@ -72,10 +98,30 @@ struct ContentView: View {
     }
 
     private var subtitle: String {
-        if let error = player.errorMessage { return error }
-        guard player.current != nil else { return "Pick a station" }
-        if player.status == .buffering && player.nowPlaying == nil { return "Connecting…" }
-        return player.nowPlaying ?? "Live"
+        guard let station = player.current else { return "Pick a station, or paste a link (⌘V)" }
+        if player.status == .buffering && player.nowPlaying == nil { return station.isLive ? "Connecting…" : "Loading…" }
+        return player.nowPlaying ?? (station.isLive ? "Live" : "On demand")
+    }
+
+    private func progressBar(elapsed: TimeInterval, duration: TimeInterval) -> some View {
+        HStack(spacing: 6) {
+            Text(Self.format(scrub ?? elapsed))
+            Slider(value: Binding(get: { scrub ?? elapsed }, set: { scrub = $0 }), in: 0...duration) { editing in
+                if !editing, let value = scrub {
+                    player.seek(to: value)
+                    scrub = nil
+                }
+            }
+            Text(Self.format(duration))
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+    }
+
+    private static func format(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        let (hours, minutes, secs) = (total / 3600, total % 3600 / 60, total % 60)
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, secs) : String(format: "%d:%02d", minutes, secs)
     }
 
     // MARK: - Grid
@@ -121,6 +167,25 @@ struct ContentView: View {
     private var gridHeight: CGFloat {
         let rows = (store.stations.count + 1 + 2) / 3
         return CGFloat(min(rows, 3)) * 122 + 14
+    }
+
+    // MARK: - Paste
+
+    /// ⌘V while browsing plays a pasted SoundCloud, Mixcloud or NTS link without saving it.
+    /// Absent in the editor, where ⌘V must paste into the text fields.
+    private var pasteShortcut: some View {
+        Button("Paste link", action: pasteLink)
+            .keyboardShortcut("v", modifiers: .command)
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+    }
+
+    private func pasteLink() {
+        guard let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: text), url.scheme?.lowercased().hasPrefix("http") == true
+        else { return }
+        player.playLink(url)
     }
 
     // MARK: - Footer
