@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(StationStore.self) private var store
     @Environment(RadioPlayer.self) private var player
+    @Environment(SongRecognizer.self) private var recognizer
 
     private enum Mode: Equatable {
         case browse
@@ -27,6 +28,10 @@ struct ContentView: View {
                 Divider()
                 grid
                 Divider()
+                if showsRecognition {
+                    RecognitionCard()
+                    Divider()
+                }
                 footer
             case .add:
                 StationEditor(station: nil, resolve: resolver.resolve, onSave: { store.add($0); mode = .browse }, onCancel: { mode = .browse })
@@ -188,10 +193,19 @@ struct ContentView: View {
         player.playLink(url)
     }
 
+    /// The recognition card is shown once there is an outcome to report.
+    private var showsRecognition: Bool {
+        switch recognizer.state {
+        case .matched, .noMatch, .failed: true
+        case .idle, .listening: false
+        }
+    }
+
     // MARK: - Footer
 
     private var footer: some View {
         HStack {
+            ShazamButton()
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
