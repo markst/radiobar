@@ -2,7 +2,7 @@ name: RadioBar
 options:
   bundleIdPrefix: dev.markturnip
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "14.2"
 packages:
   StreamPlayer:
     path: external/streamplayer-kmp
@@ -29,7 +29,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
-        LSMinimumSystemVersion: "14.0"
+        LSMinimumSystemVersion: "14.2"
+        NSAudioCaptureUsageDescription: RadioBar listens to its own playback to identify the song that's playing.
     entitlements:
       path: Config/RadioBar.entitlements
       properties:
