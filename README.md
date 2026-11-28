@@ -33,6 +33,7 @@ Stations are a grid of thumbnails: click one to play, click again to stop. Any s
 - **Play a link:** with the popover open, press **⌘V** on a copied SoundCloud, Mixcloud or NTS episode link to play it straight away, without adding a station. It plays like any other tile, with a progress bar, seek and pause, and works with AirPlay. **Save to grid** in the header keeps it; the **+** form can also add one as a tile. Links resolve through the [stream-resolver](https://nts-stream-resolver.vercel.app) service each time they play, because the signed stream URLs expire after a few hours.
 - **Now playing** from the stream's in-band metadata (ICY `StreamTitle` / ID3), also shown in Control Center.
 - **AirPlay** the app's own audio to a speaker; the rest of the Mac keeps playing locally. (Not yet tested against hardware.)
+- **Identify song:** the Shazam button at the bottom-left of the popover listens to RadioBar's own output (a Core Audio process tap, so other apps' audio never leaks in) and shows the match with artwork, an Apple Music link and **Add to Shazam**. Needs the ShazamKit App Service enabled for the App ID, and the System Audio Recording permission on first use.
 - **Media keys** and Now Playing artwork, with skip and scrub hidden for live streams.
 - **Defaults** for PBS 106.7FM, Triple R 102.7FM, Skylab Radio, NTS 1 and NTS 2. They seed the first launch only, so you can remove them.
 
