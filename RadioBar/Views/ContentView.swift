@@ -57,7 +57,7 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     // A pasted link that isn't in the grid yet can be kept once the resolver has named it.
-                    if let station = player.current, !station.name.isEmpty,
+                    if let station = player.current, !station.name.isEmpty, !MediaLink.isBandcampAlbum(station.streamURL),
                        !store.stations.contains(where: { $0.id == station.id }) {
                         Button("Save to grid") { store.add(station) }
                             .buttonStyle(.link)
@@ -70,6 +70,15 @@ struct ContentView: View {
                     .help("AirPlay")
                 if let station = player.current {
                     if !station.isLive {
+                        if let queue = player.queue {
+                            Button { player.previousTrack() } label: { Image(systemName: "backward.end.fill").font(.system(size: 16)) }
+                                .buttonStyle(.borderless)
+                                .help("Previous track")
+                            Button { player.nextTrack() } label: { Image(systemName: "forward.end.fill").font(.system(size: 16)) }
+                                .buttonStyle(.borderless)
+                                .help("Next track")
+                                .disabled(!queue.hasNext)
+                        }
                         Button { player.togglePause() } label: {
                             Image(systemName: player.status == .playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 26))
                         }
@@ -98,6 +107,11 @@ struct ContentView: View {
 
     private var subtitle: String {
         guard let station = player.current else { return "Pick a station, or paste a link (⌘V)" }
+        if let queue = player.queue {
+            let item = queue.items[queue.currentIndex]
+            let track = "\(queue.currentIndex + 1)/\(queue.items.count) \(item.title)"
+            return item.artist.map { "\($0) · \(track)" } ?? track
+        }
         if player.status == .buffering && player.nowPlaying == nil { return station.isLive ? "Connecting…" : "Loading…" }
         return player.nowPlaying ?? (station.isLive ? "Live" : "On demand")
     }
@@ -170,7 +184,7 @@ struct ContentView: View {
 
     // MARK: - Paste
 
-    /// ⌘V while browsing plays a pasted SoundCloud, Mixcloud or NTS link without saving it.
+    /// ⌘V while browsing plays a pasted SoundCloud, Mixcloud, Bandcamp or NTS link without saving it.
     /// Absent in the editor, where ⌘V must paste into the text fields.
     private var pasteShortcut: some View {
         Button("Paste link", action: pasteLink)

@@ -29,6 +29,8 @@ final class RadioPlayer {
     private(set) var errorMessage: String?
     /// Position and length of an on-demand item; nil for live stations.
     private(set) var progress: StreamPlayer.Progress?
+    /// The playing album's tracks and position; nil for single items and live stations.
+    private(set) var queue: QueueState?
 
     var volume: Float {
         didSet {
@@ -50,6 +52,10 @@ final class RadioPlayer {
     @ObservationIgnored private let linkRequests = PassthroughSubject<LinkRequest?, Never>()
     /// When the current link's signed stream URL stops working.
     @ObservationIgnored private var expiresAt: Date?
+    @ObservationIgnored private let tracks: AlbumTrackResolver
+    @ObservationIgnored private var albumRequest: AnyCancellable?
+    /// The current track failed; pressing play resolves it again.
+    @ObservationIgnored private var trackFailed = false
 
     // MARK: - Init
 
@@ -61,6 +67,7 @@ final class RadioPlayer {
         self.resolver = resolver
         self.controller = controller
         self.volumeStorage = volumeStorage
+        tracks = AlbumTrackResolver(resolver: resolver)
         volume = volumeStorage.volume
         controller.avPlayer.volume = volume
 
@@ -116,6 +123,21 @@ final class RadioPlayer {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] error in self?.handle(error) }
             .store(in: &cancellables)
+
+        controller.queue
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in self?.handle(state) }
+            .store(in: &cancellables)
+
+        controller.queueItemFailure
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] failure in self?.handle(failure) }
+            .store(in: &cancellables)
+
+        controller.queueDidFinish
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.stop() }
+            .store(in: &cancellables)
     }
 
     // MARK: - Queries
@@ -139,6 +161,7 @@ final class RadioPlayer {
 
     func play(_ station: Station) {
         linkRequests.send(nil)
+        resetAlbum()
         expiresAt = nil
         current = station
         nowPlaying = nil
@@ -149,14 +172,18 @@ final class RadioPlayer {
         case .live:
             controller.play(url: station.streamURL, title: station.name, artist: nil, artworkURL: station.artworkURL, isLive: true)
         case .link:
-            playLink(station, resumeAt: nil)
+            if MediaLink.isBandcampAlbum(station.streamURL) {
+                playAlbum(station)
+            } else {
+                playLink(station, resumeAt: nil)
+            }
         }
     }
 
     /// Plays a pasted link without saving it as a station.
     func playLink(_ url: URL) {
         guard MediaLink.isSupported(url) else {
-            errorMessage = "Only SoundCloud, Mixcloud and NTS episode links can be pasted"
+            errorMessage = "Only SoundCloud, Mixcloud, Bandcamp and NTS episode links can be pasted"
             return
         }
         play(Station(name: "", streamURL: url, kind: .link))
@@ -164,6 +191,7 @@ final class RadioPlayer {
 
     func stop() {
         linkRequests.send(nil)
+        resetAlbum()
         expiresAt = nil
         controller.stop()
         current = nil
@@ -174,7 +202,24 @@ final class RadioPlayer {
 
     /// Pause or resume an on-demand item. Live stations stop instead.
     func togglePause() {
-        controller.togglePlaying()
+        if trackFailed {
+            trackFailed = false
+            errorMessage = nil
+            status = .buffering
+            controller.retryCurrentItem(at: nil)
+        } else {
+            controller.togglePlaying()
+        }
+    }
+
+    func nextTrack() {
+        errorMessage = nil
+        controller.nextItem()
+    }
+
+    func previousTrack() {
+        errorMessage = nil
+        controller.previousItem()
     }
 
     func seek(to seconds: TimeInterval) {
@@ -211,6 +256,42 @@ final class RadioPlayer {
         controller.play(url: media.streamURL, at: position.map { NSNumber(value: $0) }, info: info)
     }
 
+    /// Resolves the album's track list; the tracks themselves resolve one by one as the queue reaches them.
+    private func playAlbum(_ station: Station) {
+        controller.stop()
+        status = .buffering
+        albumRequest = resolver.resolveCollection(station.streamURL)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] completion in
+                if case .failure(let error) = completion, self?.current?.id == station.id { self?.fail(error) }
+            } receiveValue: { [weak self] album in
+                guard let self, current?.id == station.id else { return }
+                start(album)
+            }
+    }
+
+    private func start(_ album: ResolvedCollection) {
+        guard !album.items.isEmpty else { return fail(ResolverClient.Failure(message: "This album has no playable tracks")) }
+        if var named = current, named.name.isEmpty {
+            named.name = album.title ?? named.displayName
+            named.artworkURL = named.artworkURL ?? album.artworkURL
+            current = named
+        }
+        let items = album.items.enumerated().map { index, item in
+            QueueItem(id: item.url.absoluteString, title: item.title ?? "Track \(index + 1)",
+                      artist: album.artist, artworkURL: album.artworkURL, duration: nil)
+        }
+        // Explicit `resolve:` label selects the Combine overload over the ObjC completion one.
+        controller.playQueue(items, startAt: 0, resolve: { [tracks] item in tracks.resolve(item) })
+    }
+
+    private func resetAlbum() {
+        albumRequest = nil
+        queue = nil
+        trackFailed = false
+        tracks.forgetExpiries()
+    }
+
     private func fail(_ error: Error) {
         stop()
         errorMessage = error.localizedDescription
@@ -231,12 +312,35 @@ final class RadioPlayer {
     }
 
     private func handle(_ error: Error) {
-        guard let station = current else { return }
+        // The package reports album errors through `queueItemFailure`.
+        guard queue == nil, let station = current else { return }
         // A signed link past its expiry gets a fresh stream. A fresh one can't already be expired, so this can't loop.
         if station.kind == .link, let expiresAt, expiresAt < Date() {
             playLink(station, resumeAt: progress?.progress)
         } else {
             fail(error)
+        }
+    }
+
+    private func handle(_ state: QueueState?) {
+        let moved = state != nil && state?.currentIndex != queue?.currentIndex
+        queue = state
+        if moved {
+            errorMessage = nil
+            progress = nil
+            trackFailed = false
+            if controller.avPlayer.currentItem == nil { status = .buffering }
+        }
+    }
+
+    private func handle(_ failure: QueueItemFailure) {
+        guard queue != nil else { return }
+        if tracks.takeExpired(failure.item) {
+            controller.retryCurrentItem(at: progress.map { NSNumber(value: $0.progress) })
+        } else {
+            errorMessage = failure.error.localizedDescription
+            trackFailed = true
+            status = .paused
         }
     }
 

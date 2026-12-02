@@ -4,7 +4,7 @@ struct Station: Identifiable, Codable, Hashable {
     enum Kind: String, Codable {
         /// A continuous stream played as-is.
         case live
-        /// A SoundCloud, Mixcloud or NTS episode link. `streamURL` holds the permalink, which is
+        /// A SoundCloud, Mixcloud, Bandcamp or NTS episode link. `streamURL` holds the permalink, which is
         /// resolved to a short-lived signed stream each time it plays.
         case link
     }

@@ -36,7 +36,22 @@ struct ResolvedMedia: Decodable, Equatable {
     }
 }
 
-/// Talks to the stream-resolver service, which turns NTS, SoundCloud and Mixcloud links into direct streams.
+/// An album from the stream-resolver: its tracks' own links, each resolved when it's reached.
+struct ResolvedCollection: Decodable, Equatable {
+    struct Item: Decodable, Equatable {
+        let url: URL
+        let title: String?
+    }
+
+    let title: String?
+    let artist: String?
+    let artworkURL: URL?
+    let items: [Item]
+
+    private enum CodingKeys: String, CodingKey { case title, artist, artworkURL = "artwork_url", items }
+}
+
+/// Talks to the stream-resolver service, which turns NTS, SoundCloud, Mixcloud and Bandcamp links into direct streams.
 struct ResolverClient {
     struct Failure: LocalizedError {
         let message: String
@@ -61,6 +76,14 @@ struct ResolverClient {
     }
 
     func resolve(_ link: URL) -> AnyPublisher<ResolvedMedia, Error> {
+        fetch(link)
+    }
+
+    func resolveCollection(_ link: URL) -> AnyPublisher<ResolvedCollection, Error> {
+        fetch(link)
+    }
+
+    private func fetch<Value: Decodable>(_ link: URL) -> AnyPublisher<Value, Error> {
         session.dataTaskPublisher(for: request(for: link))
             .tryMap { data, response in
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -69,7 +92,7 @@ struct ResolverClient {
                 }
                 return data
             }
-            .decode(type: ResolvedMedia.self, decoder: JSONDecoder())
+            .decode(type: Value.self, decoder: JSONDecoder())
             .eraseToAnyPublisher()
     }
 }
@@ -77,11 +100,17 @@ struct ResolverClient {
 // MARK: - Supported links
 
 enum MediaLink {
-    private static let hosts = ["nts.live", "soundcloud.com", "mixcloud.com"]
+    private static let hosts = ["nts.live", "soundcloud.com", "mixcloud.com", "bandcamp.com"]
 
     /// Whether the resolver handles this host. It checks the rest of the link (track, not profile).
     static func isSupported(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    /// A Bandcamp album link. Albums play as a queue of their tracks and can't be saved.
+    static func isBandcampAlbum(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased(), host == "bandcamp.com" || host.hasSuffix(".bandcamp.com") else { return false }
+        return url.pathComponents.dropFirst().first == "album"
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 struct StationEditor: View {
     /// nil when adding a new station.
     let station: Station?
-    /// Looks up a SoundCloud, Mixcloud or NTS link; used to validate it and fill in its name and artwork.
+    /// Looks up a SoundCloud, Mixcloud, Bandcamp or NTS link; used to validate it and fill in its name and artwork.
     let resolve: (URL) -> AnyPublisher<ResolvedMedia, Error>
     let onSave: (Station) -> Void
     let onCancel: () -> Void
@@ -50,7 +50,7 @@ struct StationEditor: View {
 
             field(isLink ? "Name (optional)" : "Name", text: $name, prompt: isLink ? "From the link" : "My Station")
             field("Stream or link URL", text: $streamURL, prompt: "https://example.com/stream.aac", invalid: !streamURL.isEmpty && parsedStream == nil)
-            Text("Paste a SoundCloud, Mixcloud or NTS episode link to play a mix.")
+            Text("Paste a SoundCloud, Mixcloud, Bandcamp track or NTS episode link.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             field("Artwork URL (optional)", text: $artworkURL, prompt: "https://example.com/logo.png", invalid: !artworkIsValid)
@@ -96,6 +96,10 @@ struct StationEditor: View {
 
     private func save() {
         guard let stream = parsedStream else { return }
+        if MediaLink.isBandcampAlbum(stream) {
+            errorMessage = "Bandcamp albums can't be saved. Paste the link with ⌘V to play it."
+            return
+        }
         var result = station ?? Station(name: "", streamURL: stream)
         result.name = trimmedName
         result.streamURL = stream
