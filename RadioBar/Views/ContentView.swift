@@ -94,6 +94,9 @@ struct ContentView: View {
             }
             if let progress = player.progress, progress.duration > 0 {
                 progressBar(elapsed: progress.progress, duration: progress.duration)
+            } else if player.queue != nil {
+                // Keeps the header's height steady while the next track loads.
+                progressBar(elapsed: 0, duration: 0)
             }
             HStack(spacing: 6) {
                 Image(systemName: "speaker.fill").foregroundStyle(.secondary)
@@ -119,7 +122,7 @@ struct ContentView: View {
     private func progressBar(elapsed: TimeInterval, duration: TimeInterval) -> some View {
         HStack(spacing: 6) {
             Text(Self.format(scrub ?? elapsed))
-            Slider(value: Binding(get: { scrub ?? elapsed }, set: { scrub = $0 }), in: 0...duration) { editing in
+            Slider(value: Binding(get: { scrub ?? elapsed }, set: { scrub = $0 }), in: 0...max(duration, 1)) { editing in
                 if !editing, let value = scrub {
                     player.seek(to: value)
                     scrub = nil
@@ -129,6 +132,7 @@ struct ContentView: View {
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
+        .disabled(duration <= 0)
     }
 
     private static func format(_ seconds: TimeInterval) -> String {
