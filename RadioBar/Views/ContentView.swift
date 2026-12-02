@@ -48,10 +48,9 @@ struct ContentView: View {
                     MarqueeText(text: player.current?.displayName ?? "RadioBar")
                         .font(.headline)
                     if let error = player.errorMessage {
-                        Text(error)
+                        MarqueeText(text: error)
                             .font(.subheadline)
                             .foregroundStyle(.red)
-                            .lineLimit(2)
                     } else {
                         MarqueeText(text: subtitle)
                             .font(.subheadline)
