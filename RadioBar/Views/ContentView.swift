@@ -103,11 +103,16 @@ struct ContentView: View {
                 // Keeps the header's height steady while the next track loads.
                 progressBar(elapsed: 0, duration: 0)
             }
+            // AirPlay receivers ignore `AVPlayer.volume`. iOS would use `MPVolumeView` to drive the route's
+            // volume, but macOS has no public equivalent, so the slider is disabled and the speaker sets the level.
             HStack(spacing: 6) {
                 Image(systemName: "speaker.fill").foregroundStyle(.secondary)
                 Slider(value: $player.volume, in: 0...1)
                 Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
             }
+            .disabled(player.isAirPlaying)
+            .opacity(player.isAirPlaying ? 0.4 : 1)
+            .help(player.isAirPlaying ? "Set the volume on the AirPlay speaker" : "")
             .font(.caption)
         }
         .padding(14)
