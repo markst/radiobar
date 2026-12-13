@@ -24,7 +24,18 @@
 	<string>14.2</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>RadioBar listens to its own playback to identify the song that's playing.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_linkplay._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>RadioBar finds speakers on your network to show what they're playing.</string>
 </dict>
 </plist>
