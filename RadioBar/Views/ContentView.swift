@@ -14,6 +14,8 @@ struct ContentView: View {
 
     @State private var mode: Mode = .browse
     @State private var scrub: Double?
+    /// The speaker volume while the slider is dragged; sent once the drag ends.
+    @State private var speakerVolumeDrag: Double?
 
     let resolver: ResolverClient
 
@@ -51,15 +53,21 @@ struct ContentView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    MarqueeText(text: player.current?.displayName ?? "RadioBar")
+                    MarqueeText(text: speakerHeader?.track.title ?? player.current?.displayName ?? "RadioBar")
                         .font(.headline)
                     if let error = player.errorMessage {
                         MarqueeText(text: error)
                             .font(.subheadline)
                             .foregroundStyle(.red)
                     } else {
-                        MarqueeText(text: subtitle)
+                        MarqueeText(text: speakerHeader.map(speakerSubtitle) ?? subtitle)
                             .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    // What the selected speaker plays alongside RadioBar; while AirPlaying it would only echo RadioBar.
+                    if player.current != nil, !player.avPlayer.isExternalPlaybackActive, let playback = speakerPlayback {
+                        MarqueeText(text: "\(playback.name): \(playback.track.artist.map { "\($0) – " } ?? "")\(playback.track.title)")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     // A pasted link that isn't in the grid yet can be kept once the resolver has named it.
@@ -96,27 +104,48 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderless)
                     .help("Stop")
+                } else if let playback = speakerHeader {
+                    speakerControls(playback)
                 }
             }
             if let progress = player.progress, progress.duration > 0 {
-                progressBar(elapsed: progress.progress, duration: progress.duration)
+                progressBar(elapsed: progress.progress, duration: progress.duration, onSeek: { player.seek(to: $0) })
             } else if player.queue != nil {
                 // Keeps the header's height steady while the next track loads.
-                progressBar(elapsed: 0, duration: 0)
+                progressBar(elapsed: 0, duration: 0, onSeek: { player.seek(to: $0) })
+            } else if let track = speakerHeader?.track, track.duration > 0 {
+                progressBar(elapsed: track.elapsed, duration: track.duration, onSeek: nil)
             }
-            // AirPlay receivers ignore `AVPlayer.volume`. iOS would use `MPVolumeView` to drive the route's
-            // volume, but macOS has no public equivalent, so the slider is disabled and the speaker sets the level.
-            HStack(spacing: 6) {
-                Image(systemName: "speaker.fill").foregroundStyle(.secondary)
-                Slider(value: $player.volume, in: 0...1)
-                Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+            if let playback = speakerHeader {
+                if let volume = playback.snapshot.volume {
+                    volumeRow(Slider(value: Binding(get: { speakerVolumeDrag ?? Double(volume) },
+                                                    set: { speakerVolumeDrag = $0 }),
+                                     in: 0...100) { editing in
+                        if !editing, let value = speakerVolumeDrag {
+                            speakers.setVolume(Int(value.rounded()))
+                            speakerVolumeDrag = nil
+                        }
+                    })
+                }
+            } else {
+                // AirPlay receivers ignore `AVPlayer.volume`. iOS would use `MPVolumeView` to drive the route's
+                // volume, but macOS has no public equivalent, so the slider is disabled and the speaker sets the level.
+                volumeRow(Slider(value: $player.volume, in: 0...1))
+                    .disabled(player.isAirPlaying)
+                    .opacity(player.isAirPlaying ? 0.4 : 1)
+                    .help(player.isAirPlaying ? "Set the volume on the AirPlay speaker" : "")
             }
-            .disabled(player.isAirPlaying)
-            .opacity(player.isAirPlaying ? 0.4 : 1)
-            .help(player.isAirPlaying ? "Set the volume on the AirPlay speaker" : "")
-            .font(.caption)
         }
         .padding(14)
+    }
+
+    private func volumeRow(_ slider: some View) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "speaker.fill").foregroundStyle(.secondary)
+            slider
+            Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+        }
+        .font(.caption)
     }
 
     private var subtitle: String {
@@ -130,12 +159,57 @@ struct ContentView: View {
         return player.nowPlaying ?? (station.isLive ? "Live" : "On demand")
     }
 
-    private func progressBar(elapsed: TimeInterval, duration: TimeInterval) -> some View {
+    // MARK: - Speaker
+
+    private typealias SpeakerPlayback = (name: String, snapshot: SpeakerSnapshot, track: SpeakerTrack)
+
+    /// The selected speaker's track, when it has one.
+    private var speakerPlayback: SpeakerPlayback? {
+        guard case .active(let snapshot) = speakers.state, let track = snapshot.track, let name = speakers.selectedName
+        else { return nil }
+        return (name, snapshot, track)
+    }
+
+    /// The speaker takes over the header while RadioBar itself is idle.
+    private var speakerHeader: SpeakerPlayback? {
+        player.current == nil && player.errorMessage == nil ? speakerPlayback : nil
+    }
+
+    private func speakerSubtitle(_ playback: SpeakerPlayback) -> String {
+        [playback.track.artist, playback.name].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Only the controls the speaker currently allows.
+    @ViewBuilder
+    private func speakerControls(_ playback: SpeakerPlayback) -> some View {
+        let actions = playback.snapshot.actions
+        if actions.contains("Previous") {
+            Button { speakers.previous() } label: { Image(systemName: "backward.end.fill").font(.system(size: 16)) }
+                .buttonStyle(.borderless)
+                .help("Previous track")
+        }
+        if actions.contains("Next") {
+            Button { speakers.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 16)) }
+                .buttonStyle(.borderless)
+                .help("Next track")
+        }
+        if playback.snapshot.state == .playing, actions.contains("Pause") {
+            Button { speakers.togglePlayPause() } label: { Image(systemName: "pause.circle.fill").font(.system(size: 26)) }
+                .buttonStyle(.borderless)
+                .help("Pause")
+        } else if playback.snapshot.state == .paused, actions.contains("Play") {
+            Button { speakers.togglePlayPause() } label: { Image(systemName: "play.circle.fill").font(.system(size: 26)) }
+                .buttonStyle(.borderless)
+                .help("Play")
+        }
+    }
+
+    private func progressBar(elapsed: TimeInterval, duration: TimeInterval, onSeek: ((TimeInterval) -> Void)?) -> some View {
         HStack(spacing: 6) {
             Text(Self.format(scrub ?? elapsed))
             Slider(value: Binding(get: { scrub ?? elapsed }, set: { scrub = $0 }), in: 0...max(duration, 1)) { editing in
                 if !editing, let value = scrub {
-                    player.seek(to: value)
+                    onSeek?(value)
                     scrub = nil
                 }
             }
@@ -143,7 +217,7 @@ struct ContentView: View {
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
-        .disabled(duration <= 0)
+        .disabled(duration <= 0 || onSeek == nil)
     }
 
     private static func format(_ seconds: TimeInterval) -> String {
