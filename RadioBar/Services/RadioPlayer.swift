@@ -31,6 +31,8 @@ final class RadioPlayer {
     private(set) var progress: StreamPlayer.Progress?
     /// The playing album's tracks and position; nil for single items and live stations.
     private(set) var queue: QueueState?
+    /// The player's audio is going to an AirPlay receiver, which sets its own volume.
+    private(set) var isAirPlaying = false
 
     var volume: Float {
         didSet {
@@ -137,6 +139,11 @@ final class RadioPlayer {
         controller.queueDidFinish
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.stop() }
+            .store(in: &cancellables)
+
+        controller.avPlayer.publisher(for: \.isExternalPlaybackActive)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] active in self?.isAirPlaying = active }
             .store(in: &cancellables)
     }
 

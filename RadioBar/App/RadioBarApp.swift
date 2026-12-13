@@ -5,6 +5,7 @@ struct RadioBarApp: App {
     @State private var store = StationStore(defaults: Station.bundledDefaults())
     @State private var player: RadioPlayer
     @State private var recognizer: SongRecognizer
+    @State private var speakers = SpeakerMonitor()
     private let resolver: ResolverClient
 
     init() {
@@ -23,6 +24,7 @@ struct RadioBarApp: App {
                 .environment(store)
                 .environment(player)
                 .environment(recognizer)
+                .environment(speakers)
         } label: {
             Image(systemName: player.status == .stopped ? "radio" : "dot.radiowaves.left.and.right")
         }
