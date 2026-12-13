@@ -77,18 +77,25 @@ final class StationStoreTests: XCTestCase {
 // MARK: - Links
 
 final class MediaLinkTests: XCTestCase {
-    func testSupportsNTSSoundCloudAndMixcloudIncludingSubdomains() {
+    func testSupportsKnownHostsIncludingSubdomains() {
         for link in ["https://www.nts.live/shows/a/episodes/b", "https://soundcloud.com/a/b", "https://on.soundcloud.com/xyz",
-                     "https://www.mixcloud.com/a/b/", "https://m.mixcloud.com/a/b/"] {
+                     "https://www.mixcloud.com/a/b/", "https://m.mixcloud.com/a/b/",
+                     "https://kuntibum.bandcamp.com/track/shopn", "https://kuntibum.bandcamp.com/album/raw-loops-for-the-heads"] {
             XCTAssertTrue(MediaLink.isSupported(URL(string: link)!), link)
         }
     }
 
     func testRejectsOtherHostsAndLookAlikes() {
         for link in ["https://example.com/a.mp3", "https://nts.live.evil.com/shows/a/episodes/b", "https://notsoundcloud.com/a/b",
-                     "https://ice1.somafm.com/groovesalad-128-aac"] {
+                     "https://ice1.somafm.com/groovesalad-128-aac", "https://notbandcamp.com/track/x"] {
             XCTAssertFalse(MediaLink.isSupported(URL(string: link)!), link)
         }
+    }
+
+    func testRecognisesBandcampAlbums() {
+        XCTAssertTrue(MediaLink.isBandcampAlbum(URL(string: "https://kuntibum.bandcamp.com/album/raw-loops-for-the-heads")!))
+        XCTAssertFalse(MediaLink.isBandcampAlbum(URL(string: "https://kuntibum.bandcamp.com/track/shopn")!))
+        XCTAssertFalse(MediaLink.isBandcampAlbum(URL(string: "https://soundcloud.com/album/x")!))
     }
 }
 
@@ -129,6 +136,19 @@ final class ResolverClientTests: XCTestCase {
         XCTAssertEqual(media.streamURL, URL(string: "https://a/b.m3u8"))
         XCTAssertNil(media.title)
         XCTAssertNil(media.expiresAt)
+    }
+
+    func testDecodesAnAlbumTrackList() throws {
+        let json = #"{"source_url":"x","input_url":"x","title":"raw loops for the heads.","artist":"High Priestess","artwork_url":"https://f4.bcbits.com/img/a1731481885_5.jpg","item_count":2,"items":[{"url":"https://kuntibum.bandcamp.com/track/shopn","title":"shopn"},{"url":"https://kuntibum.bandcamp.com/track/casper","title":null}]}"#
+        let album = try JSONDecoder().decode(ResolvedCollection.self, from: Data(json.utf8))
+        XCTAssertEqual(album.title, "raw loops for the heads.")
+        XCTAssertEqual(album.artist, "High Priestess")
+        XCTAssertEqual(album.artworkURL, URL(string: "https://f4.bcbits.com/img/a1731481885_5.jpg"))
+        XCTAssertEqual(album.items, [
+            ResolvedCollection.Item(url: URL(string: "https://kuntibum.bandcamp.com/track/shopn")!, title: "shopn"),
+            ResolvedCollection.Item(url: URL(string: "https://kuntibum.bandcamp.com/track/casper")!, title: nil),
+        ])
+        XCTAssertNil(album.items[1].title)
     }
 
     func testNullMetadataDecodes() throws {
