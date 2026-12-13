@@ -4,6 +4,7 @@ struct ContentView: View {
     @Environment(StationStore.self) private var store
     @Environment(RadioPlayer.self) private var player
     @Environment(SongRecognizer.self) private var recognizer
+    @Environment(SpeakerMonitor.self) private var speakers
 
     private enum Mode: Equatable {
         case browse
@@ -228,6 +229,7 @@ struct ContentView: View {
     private var footer: some View {
         HStack {
             ShazamButton()
+            SpeakerMenu()
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
